@@ -37,8 +37,11 @@ function requireDb() {
 // ---------------------------------------------------------------------------
 
 export function subscribeCompanies(cb, onError) {
-  const database = requireDb();
-  const q = query(collection(database, 'companies'), orderBy('name', 'asc'));
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'companies'), orderBy('name', 'asc'));
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -51,8 +54,11 @@ export function subscribeCompanies(cb, onError) {
 }
 
 export function subscribeEmployees(cb, onError) {
-  const database = requireDb();
-  const q = query(collection(database, 'employees'), orderBy('name', 'asc'));
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'employees'), orderBy('name', 'asc'));
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -65,14 +71,17 @@ export function subscribeEmployees(cb, onError) {
 }
 
 export function subscribeLeads(cb, { employeeId = null, onError = null } = {}) {
-  const database = requireDb();
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
   const q = employeeId
     ? query(
-        collection(database, 'leads'),
+        collection(db, 'leads'),
         where('assignedEmployeeId', '==', employeeId),
         orderBy('createdAt', 'desc')
       )
-    : query(collection(database, 'leads'), orderBy('createdAt', 'desc'));
+    : query(collection(db, 'leads'), orderBy('createdAt', 'desc'));
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -85,8 +94,11 @@ export function subscribeLeads(cb, { employeeId = null, onError = null } = {}) {
 }
 
 export function subscribeBroadcasts(cb, onError) {
-  const database = requireDb();
-  const q = query(collection(database, 'broadcasts'), orderBy('createdAt', 'desc'));
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'broadcasts'), orderBy('createdAt', 'desc'));
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -99,19 +111,19 @@ export function subscribeBroadcasts(cb, onError) {
 }
 
 export function subscribeSystemSettings(cb, onError) {
-  const database = requireDb();
+  const emptySettings = { id: 'round_robin_pointer', lastEmployeeIndex: 0, metaVerifyToken: '' };
+  if (!db) {
+    cb(emptySettings);
+    return () => {};
+  }
   return onSnapshot(
-    doc(database, 'system_settings', 'round_robin_pointer'),
+    doc(db, 'system_settings', 'round_robin_pointer'),
     (snap) => {
-      cb(
-        snap.exists()
-          ? { id: snap.id, ...snap.data() }
-          : { id: 'round_robin_pointer', lastEmployeeIndex: 0, metaVerifyToken: '' }
-      );
+      cb(snap.exists() ? { id: snap.id, ...snap.data() } : emptySettings);
     },
     (err) => {
       console.error('system_settings subscription error:', err);
-      cb({ id: 'round_robin_pointer', lastEmployeeIndex: 0, metaVerifyToken: '' });
+      cb(emptySettings);
       if (onError) onError(err);
     }
   );
