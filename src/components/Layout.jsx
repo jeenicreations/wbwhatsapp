@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Radio,
   Settings,
   Smartphone,
-  LogOut,
   Menu,
   X,
   Zap,
@@ -14,23 +13,15 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Layout({ title, subtitle, children }) {
-  const { profile, isAdmin, logout } = useAuth();
+  const { profile } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const navigate = useNavigate();
 
-  const navItems = isAdmin
-    ? [
-        { to: '/admin', label: 'Master CRM', icon: LayoutDashboard, end: true },
-        { to: '/admin/broadcasts', label: 'Broadcast Studio', icon: Radio },
-        { to: '/admin/settings', label: 'Companies & Team', icon: Settings },
-        { to: '/employee', label: 'Employee View', icon: Smartphone },
-      ]
-    : [{ to: '/employee', label: 'My Assigned Leads', icon: Smartphone, end: true }];
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
+  const navItems = [
+    { to: '/', label: 'Master CRM', icon: LayoutDashboard, end: true },
+    { to: '/admin/broadcasts', label: 'Broadcast Studio', icon: Radio },
+    { to: '/admin/settings', label: 'Companies & Team', icon: Settings },
+    { to: '/employee', label: 'Employee Portal', icon: Smartphone },
+  ];
 
   return (
     <div className="min-h-screen bg-[#0B0F19] bg-mesh flex">
@@ -108,26 +99,19 @@ export default function Layout({ title, subtitle, children }) {
 
         {/* User Footer */}
         <div className="p-4 border-t border-slate-800/70">
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600/40 to-emerald-500/40 border border-slate-700 flex items-center justify-center text-sm font-bold text-white">
-              {(profile?.name || 'U').charAt(0).toUpperCase()}
+              {(profile?.name || 'A').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-white truncate">
-                {profile?.name || 'User'}
+                {profile?.name || 'Admin'}
               </p>
               <p className="text-[11px] text-slate-400 capitalize truncate">
-                {profile?.role || 'employee'} • {profile?.email}
+                {profile?.role || 'admin'} • {profile?.email}
               </p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="w-full btn-ghost justify-start text-rose-300 hover:text-rose-200 hover:bg-rose-500/10"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </button>
         </div>
       </aside>
 
