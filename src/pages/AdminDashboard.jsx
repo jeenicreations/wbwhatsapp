@@ -19,7 +19,7 @@ import BrandBadge from '../components/BrandBadge';
 import { StatusSelect } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import { useToast } from '../components/Toast';
-import { LEAD_STATUSES, AD_SOURCES } from '../lib/seedData';
+import { LEAD_STATUSES, AD_SOURCES } from '../lib/constants';
 import { formatRelativeTime, toMillis } from '../lib/phone';
 import { exportLeadsToCSV, parseCSVFile, downloadCSVTemplate } from '../lib/csv';
 import {
@@ -57,7 +57,7 @@ export default function AdminDashboard() {
     name: '',
     phone: '',
     email: '',
-    primaryBrand: 'World Building',
+    primaryBrand: '',
     campaignName: '',
     adSource: 'Manual',
   });
@@ -196,7 +196,7 @@ export default function AdminDashboard() {
         name: '',
         phone: '',
         email: '',
-        primaryBrand: companies[0]?.name || 'World Building',
+        primaryBrand: companies[0]?.name || '',
         campaignName: '',
         adSource: 'Manual',
       });
@@ -212,7 +212,7 @@ export default function AdminDashboard() {
     if (!file) return;
     try {
       const rows = await parseCSVFile(file);
-      const res = await bulkImportLeads(rows, companies[0]?.name || 'World Building');
+      const res = await bulkImportLeads(rows, companies[0]?.name || 'General Inquiry');
       pushToast(
         `Imported ${res.created} new, ${res.deduplicated} merged duplicates (${res.skipped} invalid).`
       );
@@ -470,8 +470,17 @@ export default function AdminDashboard() {
             <tbody className="divide-y divide-slate-800/50 text-sm">
               {filteredLeads.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
-                    No leads match your current filters.
+                  <td colSpan={6} className="py-16 px-4 text-center">
+                    <p className="text-sm font-semibold text-slate-200">
+                      {leads.length === 0
+                        ? 'No data yet — waiting for live leads'
+                        : 'No leads match your current filters.'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {leads.length === 0
+                        ? 'Incoming Meta Ads / WhatsApp leads or manually added leads will appear here in real time.'
+                        : 'Try clearing your search or filter selections.'}
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -601,6 +610,7 @@ export default function AdminDashboard() {
                 onChange={(e) => setNewLead({ ...newLead, primaryBrand: e.target.value })}
                 className="glass-input"
               >
+                <option value="">Select or type brand</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.name}>
                     {c.name}

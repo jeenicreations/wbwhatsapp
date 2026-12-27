@@ -9,7 +9,6 @@ import {
   KeyRound,
   PauseCircle,
   PlayCircle,
-  RotateCcw,
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import BrandBadge from '../components/BrandBadge';
@@ -27,9 +26,7 @@ import {
   deleteEmployee,
   bulkImportEmployees,
   updateMetaVerifyToken,
-  resetDemoData,
 } from '../services/dataService';
-import { isFirebaseConfigured } from '../lib/firebase';
 
 export default function AdminSettings() {
   const { pushToast } = useToast();
@@ -246,6 +243,18 @@ export default function AdminSettings() {
 
       {/* TAB 1: COMPANIES */}
       {activeTab === 'companies' && (
+        companies.length === 0 ? (
+          <div className="glass-card p-12 text-center">
+            <Building2 className="w-8 h-8 text-blue-400 mx-auto mb-2.5" />
+            <p className="text-sm font-semibold text-white">No data yet — no companies added</p>
+            <p className="text-xs text-slate-400 mt-1 mb-4">
+              Add your first company/brand with its Meta Page ID and WhatsApp Phone Number ID.
+            </p>
+            <button onClick={openNewCompany} className="btn-primary text-xs py-2">
+              <Plus className="w-4 h-4" /> Add First Brand
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {companies.map((c) => (
             <div key={c.id} className="glass-card p-5 flex flex-col justify-between gap-4">
@@ -303,6 +312,7 @@ export default function AdminSettings() {
             </div>
           ))}
         </div>
+        )
       )}
 
       {/* TAB 2: EMPLOYEES */}
@@ -321,7 +331,18 @@ export default function AdminSettings() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/50 text-sm">
-                {employees.map((emp) => (
+                {employees.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-14 text-center">
+                      <p className="text-sm font-semibold text-slate-200">
+                        No data yet — no employees added
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Add telecallers manually or via Bulk CSV Import to enable Round-Robin distribution.
+                      </p>
+                    </td>
+                  </tr>
+                ) : employees.map((emp) => (
                   <tr key={emp.id} className="hover:bg-slate-800/30 transition-colors">
                     <td className="py-3.5 px-4">
                       <p className="font-semibold text-white">{emp.name}</p>
@@ -455,22 +476,6 @@ export default function AdminSettings() {
             </p>
           </div>
 
-          {!isFirebaseConfigured && (
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-              <p className="text-xs text-slate-400">
-                Reset interactive demo records back to initial 22 brands & sample leads.
-              </p>
-              <button
-                onClick={() => {
-                  resetDemoData();
-                  pushToast('Demo dataset reset cleanly.');
-                }}
-                className="btn-secondary text-xs py-2"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
-              </button>
-            </div>
-          )}
         </div>
       )}
 

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import { useToast } from '../components/Toast';
-import { LEAD_STATUSES } from '../lib/seedData';
+import { LEAD_STATUSES } from '../lib/constants';
 import { formatDateTime, normalizeIndianPhone } from '../lib/phone';
 import {
   subscribeCompanies,
@@ -40,18 +40,16 @@ export default function BroadcastStudio() {
   const [broadcasts, setBroadcasts] = useState([]);
 
   // Composer State
-  const [title, setTitle] = useState("Today's AI Price Drop Offer");
+  const [title, setTitle] = useState('');
   const [selectedBrands, setSelectedBrands] = useState(['ALL']);
   const [selectedStatuses, setSelectedStatuses] = useState(['Interested', 'Follow-up']);
   const [messageType, setMessageType] = useState('image');
-  const [templateName, setTemplateName] = useState('daily_price_offer_v2');
-  const [mediaUrl, setMediaUrl] = useState(
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80'
-  );
-  const [todayPrice, setTodayPrice] = useState('₹2,999');
-  const [offerLink, setOfferLink] = useState('https://nexuslead.in/offer/today');
+  const [templateName, setTemplateName] = useState('');
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [todayPrice, setTodayPrice] = useState('');
+  const [offerLink, setOfferLink] = useState('');
   const [bodyText, setBodyText] = useState(
-    "Hi {{1}}! Today's exclusive price for {{2}} is just {{3}}. Limited slots open till midnight — grab yours now!"
+    "Hi {{1}}! Today's exclusive price for {{2}} is just {{3}}. Reply YES to claim your slot."
   );
   const [scheduledAt, setScheduledAt] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -129,14 +127,14 @@ export default function BroadcastStudio() {
   };
 
   const previewBrand = selectedBrands.includes('ALL')
-    ? companies[0]?.name || 'World Building'
+    ? companies[0]?.name || 'Your Brand'
     : selectedBrands[0];
 
   const renderedPreview = useMemo(() => {
     return bodyText
-      .replace(/\{\{1\}\}/g, 'Aarav')
+      .replace(/\{\{1\}\}/g, '{{Lead_Name}}')
       .replace(/\{\{2\}\}/g, previewBrand)
-      .replace(/\{\{3\}\}/g, todayPrice || 'Best Price');
+      .replace(/\{\{3\}\}/g, todayPrice || '{{Today_Price}}');
   }, [bodyText, previewBrand, todayPrice]);
 
   const handleLaunch = async () => {
@@ -537,7 +535,18 @@ export default function BroadcastStudio() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50 text-sm">
-              {broadcasts.map((bc) => (
+              {broadcasts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-14 text-center">
+                    <p className="text-sm font-semibold text-slate-200">
+                      No data yet — no broadcasts sent
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Your live WhatsApp broadcast campaigns and delivery metrics will appear here.
+                    </p>
+                  </td>
+                </tr>
+              ) : broadcasts.map((bc) => (
                 <tr key={bc.id} className="hover:bg-slate-800/30">
                   <td className="py-3.5 px-4">
                     <p className="font-semibold text-white">{bc.title}</p>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { LEAD_STATUSES } from '../lib/seedData';
+import { LEAD_STATUSES } from '../lib/constants';
 
 export const STATUS_STYLES = {
   New: 'bg-blue-500/15 text-blue-300 border-blue-500/40',

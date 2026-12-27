@@ -3,13 +3,13 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../lib/firebase';
-import { INITIAL_EMPLOYEES } from '../lib/seedData';
+import { ADMIN_EMAIL } from '../lib/constants';
 
 const AuthContext = createContext(null);
-const DEMO_SESSION_KEY = 'nexuslead_demo_session_v1';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -17,99 +17,90 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (isFirebaseConfigured) {
-      const unsub = onAuthStateChanged(auth, async (fbUser) => {
-        if (!fbUser) {
-          setUser(null);
-          setProfile(null);
-          setLoading(false);
-          return;
-        }
-        setUser(fbUser);
-        try {
-          const empDoc = await getDoc(doc(db, 'employees', fbUser.uid));
-          if (empDoc.exists()) {
-            setProfile({ id: empDoc.id, ...empDoc.data() });
-          } else {
-            // Fallback profile from auth token claim
-            const tokenRes = await fbUser.getIdTokenResult();
-            setProfile({
-              id: fbUser.uid,
-              name: fbUser.displayName || fbUser.email?.split('@')[0] || 'User',
-              email: fbUser.email,
-              role: tokenRes.claims.role === 'admin' ? 'admin' : 'employee',
-              isActive: true,
-              assignedBrands: ['*'],
-            });
-          }
-        } catch (err) {
-          console.error('Failed loading employee profile:', err);
-        } finally {
-          setLoading(false);
-        }
-      });
-      return unsub;
+    if (!isFirebaseConfigured || !auth) {
+      setLoading(false);
+      return;
     }
 
-    // Demo Mode session restore
-    try {
-      const saved = localStorage.getItem(DEMO_SESSION_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setUser({ uid: parsed.id, email: parsed.email });
-        setProfile(parsed);
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
       }
-    } catch {
-      // ignore corrupted session
-    } finally {
-      setLoading(false);
-    }
+
+      setUser(fbUser);
+      const emailLower = (fbUser.email || '').trim().toLowerCase();
+      const isPrimaryAdmin = emailLower === ADMIN_EMAIL.toLowerCase();
+
+      try {
+        const empDoc = await getDoc(doc(db, 'employees', fbUser.uid));
+        if (empDoc.exists()) {
+          const data = empDoc.data();
+          setProfile({
+            id: empDoc.id,
+            ...data,
+            role: isPrimaryAdmin ? 'admin' : data.role || 'employee',
+          });
+        } else {
+          const tokenRes = await fbUser.getIdTokenResult();
+          const role =
+            isPrimaryAdmin || tokenRes.claims.role === 'admin' ? 'admin' : 'employee';
+          setProfile({
+            id: fbUser.uid,
+            name: fbUser.displayName || fbUser.email?.split('@')[0] || 'User',
+            email: fbUser.email,
+            role,
+            isActive: true,
+            assignedBrands: role === 'admin' ? ['*'] : [],
+          });
+        }
+      } catch {
+        // If Firestore rules/doc aren't initialized yet, still honor verified Firebase Auth admin email
+        setProfile({
+          id: fbUser.uid,
+          name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Admin',
+          email: fbUser.email,
+          role: isPrimaryAdmin ? 'admin' : 'employee',
+          isActive: true,
+          assignedBrands: isPrimaryAdmin ? ['*'] : [],
+        });
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return unsub;
   }, []);
 
   async function login(email, password) {
-    if (isFirebaseConfigured) {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      return cred.user;
+    if (!isFirebaseConfigured || !auth) {
+      throw new Error('Firebase is not configured. Please check your .env variables.');
     }
-
-    // Demo login matching seeded email or defaulting to admin/employee
-    const employeesRaw = localStorage.getItem('nexuslead_demo_employees_v1');
-    const employees = employeesRaw ? JSON.parse(employeesRaw) : INITIAL_EMPLOYEES;
-    const found = employees.find(
-      (e) => e.email.toLowerCase() === String(email || '').trim().toLowerCase()
-    );
-    const selected = found || INITIAL_EMPLOYEES[0];
-    localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(selected));
-    setUser({ uid: selected.id, email: selected.email });
-    setProfile(selected);
-    return selected;
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    const emailLower = (cred.user.email || '').trim().toLowerCase();
+    return {
+      user: cred.user,
+      isAdmin: emailLower === ADMIN_EMAIL.toLowerCase(),
+    };
   }
 
-  function loginAsDemoRole(role = 'admin') {
-    const employeesRaw = localStorage.getItem('nexuslead_demo_employees_v1');
-    const employees = employeesRaw ? JSON.parse(employeesRaw) : INITIAL_EMPLOYEES;
-    const target =
-      role === 'admin'
-        ? employees.find((e) => e.role === 'admin') || INITIAL_EMPLOYEES[0]
-        : employees.find((e) => e.id === 'emp-01') ||
-          employees.find((e) => e.role === 'employee') ||
-          INITIAL_EMPLOYEES[1];
-    localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(target));
-    setUser({ uid: target.id, email: target.email });
-    setProfile(target);
+  async function resetPassword(email) {
+    if (!isFirebaseConfigured || !auth) {
+      throw new Error('Firebase is not configured.');
+    }
+    await sendPasswordResetEmail(auth, email.trim());
   }
 
   async function logout() {
-    if (isFirebaseConfigured) {
-      await firebaseSignOut(auth);
-      return;
-    }
-    localStorage.removeItem(DEMO_SESSION_KEY);
-    setUser(null);
-    setProfile(null);
+    if (!auth) return;
+    await firebaseSignOut(auth);
   }
 
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin =
+    profile?.role === 'admin' ||
+    (user?.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   return (
     <AuthContext.Provider
@@ -120,7 +111,7 @@ export function AuthProvider({ children }) {
         isAdmin,
         isFirebaseConfigured,
         login,
-        loginAsDemoRole,
+        resetPassword,
         logout,
       }}
     >

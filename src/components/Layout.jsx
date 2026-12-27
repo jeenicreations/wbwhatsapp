@@ -10,12 +10,11 @@ import {
   X,
   Zap,
   ShieldCheck,
-  Database,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Layout({ title, subtitle, children }) {
-  const { profile, isAdmin, isFirebaseConfigured, logout, loginAsDemoRole } = useAuth();
+  const { profile, isAdmin, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -99,30 +98,12 @@ export default function Layout({ title, subtitle, children }) {
         {/* Connection Mode Indicator */}
         <div className="px-4 py-3 mx-3 mb-3 rounded-xl bg-slate-900/80 border border-slate-800/80">
           <div className="flex items-center gap-2 text-xs font-medium">
-            {isFirebaseConfigured ? (
-              <>
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span className="text-emerald-300">Firebase Live Mode</span>
-              </>
-            ) : (
-              <>
-                <Database className="w-4 h-4 text-blue-400" />
-                <span className="text-blue-300">Interactive Demo Mode</span>
-              </>
-            )}
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span className="text-emerald-300">Firebase Live Connected</span>
           </div>
-          {!isFirebaseConfigured && (
-            <button
-              onClick={() => {
-                const nextRole = isAdmin ? 'employee' : 'admin';
-                loginAsDemoRole(nextRole);
-                navigate(nextRole === 'admin' ? '/admin' : '/employee');
-              }}
-              className="mt-2 w-full text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
-            >
-              Switch to {isAdmin ? 'Employee Portal' : 'Admin Console'}
-            </button>
-          )}
+          <p className="text-[11px] text-slate-500 mt-1 truncate">
+            Real-time Firestore sync
+          </p>
         </div>
 
         {/* User Footer */}

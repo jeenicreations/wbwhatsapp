@@ -1,36 +1,53 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, Mail, Lock, ArrowRight, ShieldCheck, Smartphone, AlertCircle } from 'lucide-react';
+import { Zap, Mail, Lock, ArrowRight, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function LoginPage() {
-  const { login, loginAsDemoRole, isFirebaseConfigured } = useAuth();
+  const { login, resetPassword } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setInfo('');
     setSubmitting(true);
     try {
-      const user = await login(email, password);
-      const isAdminRole =
-        user?.role === 'admin' || email.toLowerCase().includes('admin');
-      navigate(isAdminRole ? '/admin' : '/employee');
+      const res = await login(email, password);
+      navigate(res.isAdmin ? '/admin' : '/employee');
     } catch (err) {
-      setError(err?.message || 'Invalid credentials. Please try again.');
+      const code = err?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setError('Invalid email or password. Please verify your Firebase Authentication credentials.');
+      } else if (code === 'auth/too-many-requests') {
+        setError('Too many failed attempts. Please wait a moment and try again.');
+      } else {
+        setError(err?.message || 'Unable to sign in. Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDemo = (role) => {
-    loginAsDemoRole(role);
-    navigate(role === 'admin' ? '/admin' : '/employee');
+  const handleForgotPassword = async () => {
+    setError('');
+    setInfo('');
+    if (!email.trim()) {
+      setError('Enter your email address above first to receive a password reset link.');
+      return;
+    }
+    try {
+      await resetPassword(email);
+      setInfo(`Password reset link sent to ${email.trim()}.`);
+    } catch (err) {
+      setError(err?.message || 'Could not send reset email.');
+    }
   };
 
   return (
@@ -40,7 +57,7 @@ export default function LoginPage() {
         <div className="hidden lg:flex flex-col gap-6 pr-6">
           <div className="inline-flex items-center gap-2.5 w-fit px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            24/7 Meta Ads & WhatsApp Cloud API Engine
+            Protected by Firebase Authentication
           </div>
 
           <h1 className="text-4xl xl:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
@@ -52,22 +69,14 @@ export default function LoginPage() {
           </h1>
 
           <p className="text-slate-400 text-base leading-relaxed">
-            Centralize 20+ AI companies under one command center. Capture Facebook,
+            Centralize your AI brands under one command center. Capture Facebook,
             Instagram & Click-to-WhatsApp leads in real time, deduplicate automatically,
             assign via transaction-safe Round-Robin, and launch targeted WhatsApp broadcasts.
           </p>
 
-          <div className="grid grid-cols-3 gap-3 pt-2">
-            {[
-              { value: '20+', label: 'AI Brands' },
-              { value: '0%', label: 'Duplicate Leads' },
-              { value: '<1s', label: 'Round-Robin' },
-            ].map((item) => (
-              <div key={item.label} className="glass-card p-4 text-center">
-                <p className="text-2xl font-bold text-white">{item.value}</p>
-                <p className="text-xs text-slate-400 mt-1">{item.label}</p>
-              </div>
-            ))}
+          <div className="flex items-center gap-3 text-xs text-slate-400 pt-1">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            Strict Firestore role-based access control — live data only, zero mock records.
           </div>
         </div>
 
@@ -80,48 +89,66 @@ export default function LoginPage() {
             <div>
               <h2 className="text-xl font-bold text-white">NexusLead CRM</h2>
               <p className="text-xs text-slate-400">
-                Sign in to access your role-based workspace
+                Sign in with your authorized email and password
               </p>
             </div>
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-xs text-rose-200">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              {error}
+            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2 text-xs text-rose-200">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {info && (
+            <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2 text-xs text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{info}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Work Email
+                Authorized Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@nexuslead.in"
+                  placeholder="Enter your email"
                   className="glass-input pl-10"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-slate-300">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  className="text-[11px] text-blue-400 hover:text-blue-300"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Enter your password"
                   className="glass-input pl-10"
                 />
               </div>
@@ -137,31 +164,9 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {!isFirebaseConfigured && (
-            <div className="mt-6 pt-5 border-t border-slate-800/80">
-              <p className="text-xs text-slate-400 text-center mb-3">
-                Firebase keys not set — explore immediately in Interactive Demo Mode:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleDemo('admin')}
-                  className="btn-secondary text-xs py-2.5 border-blue-500/30 hover:border-blue-400/60"
-                >
-                  <ShieldCheck className="w-4 h-4 text-blue-400" />
-                  Enter as Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemo('employee')}
-                  className="btn-secondary text-xs py-2.5 border-emerald-500/30 hover:border-emerald-400/60"
-                >
-                  <Smartphone className="w-4 h-4 text-emerald-400" />
-                  Enter as Employee
-                </button>
-              </div>
-            </div>
-          )}
+          <p className="text-[11px] text-slate-500 text-center mt-5">
+            Secured via Firebase Authentication • Authorized Admin & Team access only
+          </p>
         </div>
       </div>
     </div>

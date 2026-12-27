@@ -1,5 +1,5 @@
 import React from 'react';
-import { getBrandColor } from '../lib/seedData';
+import { getBrandColor } from '../lib/constants';
 
 export default function BrandBadge({ name, size = 'sm' }) {
   const color = getBrandColor(name);

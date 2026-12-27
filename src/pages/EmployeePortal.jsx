@@ -14,7 +14,7 @@ import StatusBadge, { STATUS_STYLES } from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
-import { LEAD_STATUSES } from '../lib/seedData';
+import { LEAD_STATUSES } from '../lib/constants';
 import {
   buildTelHref,
   buildWhatsAppHref,
@@ -43,11 +43,8 @@ export default function EmployeePortal() {
 
   useEffect(() => {
     if (!employeeId) return;
-    // If Admin previews /employee in demo mode without assigned leads, show emp-01's leads
-    const targetId =
-      profile?.role === 'admin' && employeeId === 'emp-admin' ? 'emp-01' : employeeId;
-    return subscribeLeads(setLeads, { employeeId: targetId });
-  }, [employeeId, profile?.role]);
+    return subscribeLeads(setLeads, { employeeId });
+  }, [employeeId]);
 
   const filteredLeads = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -175,9 +172,13 @@ export default function EmployeePortal() {
       {filteredLeads.length === 0 ? (
         <div className="glass-card p-10 text-center">
           <Sparkles className="w-8 h-8 text-blue-400 mx-auto mb-2" />
-          <p className="text-slate-300 font-medium">No leads match your filter right now.</p>
+          <p className="text-slate-300 font-medium">
+            {leads.length === 0
+              ? 'No data yet — waiting for live leads'
+              : 'No leads match your filter right now.'}
+          </p>
           <p className="text-xs text-slate-500 mt-1">
-            New Meta Ads leads assigned via Round-Robin will appear here instantly.
+            New Meta Ads leads assigned to you via Round-Robin will appear here instantly.
           </p>
         </div>
       ) : (
