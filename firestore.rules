@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------
+    // Helper Functions
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function employeeDoc() {
+      return get(/databases/$(database)/documents/employees/$(request.auth.uid));
+    }
+
+    function hasEmployeeProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/employees/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.role == 'admin' ||
+        (hasEmployeeProfile() && employeeDoc().data.role == 'admin')
+      );
+    }
+
+    function isActiveEmployee() {
+      return hasEmployeeProfile() && employeeDoc().data.isActive == true;
+    }
+
+    // ---------------------------------------------------------
+    // companies collection
+    // Admins have full access; authenticated employees can read active brands
+    // ---------------------------------------------------------
+    match /companies/{companyId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // employees collection
+    // Admins have full access; employees can read their own profile
+    // ---------------------------------------------------------
+    match /employees/{employeeId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == employeeId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // leads collection
+    // Strict isolation:
+    //   - Admins: full read/write/delete access
+    //   - Employees: can ONLY read & update leads assigned to request.auth.uid
+    //     and cannot reassign ownership or tamper with phone/createdAt
+    // ---------------------------------------------------------
+    match /leads/{leadId} {
+      allow read: if isAdmin() || (
+        isSignedIn() && resource.data.assignedEmployeeId == request.auth.uid
+      );
+
+      allow create: if isAdmin();
+
+      allow update: if isAdmin() || (
+        isActiveEmployee() &&
+        resource.data.assignedEmployeeId == request.auth.uid &&
+        request.resource.data.assignedEmployeeId == resource.data.assignedEmployeeId &&
+        request.resource.data.phone == resource.data.phone &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'notes', 'updatedAt'
+        ])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // broadcasts collection
+    // Admins only (Cloud Functions use Admin SDK and bypass rules)
+    // ---------------------------------------------------------
+    match /broadcasts/{broadcastId} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // system_settings collection (round_robin_pointer, metaVerifyToken)
+    // Admins only; never exposed to regular employees
+    // ---------------------------------------------------------
+    match /system_settings/{settingId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
